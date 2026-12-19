@@ -1,0 +1,4 @@
+self-hosted-runner:
+  labels:
+    - ha-rainforest-emu2-fallback
+    - blacksmith-8vcpu-ubuntu-2604

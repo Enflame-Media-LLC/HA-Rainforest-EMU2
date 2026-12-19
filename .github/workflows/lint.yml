@@ -5,8 +5,15 @@ on:
   pull_request:
 
 jobs:
+  runner-pool:
+    permissions: {}
+    uses: ./.github/workflows/runner-pool.yml
+    with:
+      isolated: ${{ vars.ISOLATED_RUNNERS == 'true' }}
+
   lint:
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    needs: runner-pool
+    runs-on: ${{ fromJSON(needs.runner-pool.outputs.labels) }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

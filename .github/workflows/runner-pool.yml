@@ -1,0 +1,28 @@
+name: Choose Linux runner
+on:
+  workflow_call:
+    inputs:
+      isolated:
+        description: Allow an isolated single-use runner dedicated to this repository
+        type: boolean
+        default: false
+    outputs:
+      labels:
+        description: JSON runner label or label array for runs-on
+        value: ${{ jobs.probe.outputs.labels || (inputs.isolated && '["self-hosted","linux","x64","ha-rainforest-emu2-fallback"]') || '"ubuntu-latest"' }}
+
+permissions: {}
+
+jobs:
+  # A paused provider can reject setup before any step starts. Only the
+  # disposable probe tolerates failure. Workload jobs run exactly once.
+  probe:
+    runs-on: ${{ vars.BLACKSMITH_UNAVAILABLE == 'true' && (inputs.isolated && fromJSON('["self-hosted","linux","x64","ha-rainforest-emu2-fallback"]') || 'ubuntu-latest') || 'blacksmith-8vcpu-ubuntu-2604' }}
+    timeout-minutes: 1
+    continue-on-error: true
+    outputs:
+      labels: ${{ steps.ready.outputs.labels }}
+    steps:
+      - id: ready
+        if: vars.BLACKSMITH_UNAVAILABLE != 'true'
+        run: echo 'labels="blacksmith-8vcpu-ubuntu-2604"' >> "$GITHUB_OUTPUT"
