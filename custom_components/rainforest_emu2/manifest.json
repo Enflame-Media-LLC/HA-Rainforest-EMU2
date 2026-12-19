@@ -8,7 +8,7 @@
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/Enflame-Media-LLC/HA-Rainforest-EMU2/issues",
-  "requirements": ["aioraven==0.7.1"],
+  "requirements": ["aioraven>=0.7.1"],
   "usb": [
     {
       "description": "*emu-2*",
