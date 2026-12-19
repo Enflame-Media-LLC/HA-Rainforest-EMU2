@@ -14,7 +14,9 @@ def test_manifest_contract() -> None:
     manifest = json.loads((COMPONENT / "manifest.json").read_text())
     assert manifest["domain"] == "rainforest_emu2"
     assert manifest["version"] == "0.1.1"
-    assert manifest["requirements"] == ["aioraven==0.7.1"]
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    assert manifest["requirements"] == ["aioraven>=0.7.1"]
+    assert manifest["requirements"] == pyproject["project"]["dependencies"]
     assert manifest["dependencies"] == ["usb"]
     assert manifest["codeowners"] == ["@ENFM-RyanJ"]
     assert {(item["vid"], item["pid"]) for item in manifest["usb"]} == {
