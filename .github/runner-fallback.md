@@ -4,7 +4,7 @@ The local reusable workflow checks `blacksmith-8vcpu-ubuntu-2604` once per workf
 
 Set the Actions variable `BLACKSMITH_UNAVAILABLE=true` to bypass Blacksmith for new runs. Clear it after recovery. Existing queued jobs keep their original labels.
 
-Public repositories default to GitHub-hosted `ubuntu-latest` on failure. Set `ISOLATED_RUNNERS=true` only after provisioning fresh, isolated, single-job runners scoped to this repository with the custom label `ha-rainforest-emu2-fallback`. Never attach a persistent private runner to a public repository. Treat every job, including the probe, as untrusted.
+Fork pull requests always use GitHub-hosted runners. Public repositories default to GitHub-hosted `ubuntu-latest` on failure. Set `ISOLATED_RUNNERS=true` only after provisioning fresh, isolated, single-job runners scoped to this repository with the custom label `ha-rainforest-emu2-fallback`. Never attach a persistent private runner to a public repository. Treat every job, including the probe, as untrusted.
 
 ## Jobs that stay queued
 

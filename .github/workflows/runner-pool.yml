@@ -9,7 +9,9 @@ on:
     outputs:
       labels:
         description: JSON runner label or label array for runs-on
-        value: ${{ jobs.probe.outputs.labels || (inputs.isolated && '["self-hosted","linux","x64","ha-rainforest-emu2-fallback"]') || '"ubuntu-latest"' }}
+        value: >-
+          ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
+              && '"ubuntu-latest"' || jobs.probe.outputs.labels || (inputs.isolated && '["self-hosted","linux","x64","ha-rainforest-emu2-fallback"]') || '"ubuntu-latest"' }}
 
 permissions: {}
 
@@ -17,12 +19,14 @@ jobs:
   # A paused provider can reject setup before any step starts. Only the
   # disposable probe tolerates failure. Workload jobs run exactly once.
   probe:
-    runs-on: ${{ vars.BLACKSMITH_UNAVAILABLE == 'true' && (inputs.isolated && fromJSON('["self-hosted","linux","x64","ha-rainforest-emu2-fallback"]') || 'ubuntu-latest') || 'blacksmith-8vcpu-ubuntu-2604' }}
+    runs-on: >-
+      ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
+          && 'ubuntu-latest' || vars.BLACKSMITH_UNAVAILABLE == 'true' && (inputs.isolated && fromJSON('["self-hosted","linux","x64","ha-rainforest-emu2-fallback"]') || 'ubuntu-latest') || 'blacksmith-8vcpu-ubuntu-2604' }}
     timeout-minutes: 1
     continue-on-error: true
     outputs:
       labels: ${{ steps.ready.outputs.labels }}
     steps:
       - id: ready
-        if: vars.BLACKSMITH_UNAVAILABLE != 'true'
+        if: vars.BLACKSMITH_UNAVAILABLE != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         run: echo 'labels="blacksmith-8vcpu-ubuntu-2604"' >> "$GITHUB_OUTPUT"
