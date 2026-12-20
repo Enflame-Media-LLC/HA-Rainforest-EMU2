@@ -6,10 +6,9 @@ on:
 
 jobs:
   runner-pool:
-    permissions: {}
+    permissions:
+      actions: write
     uses: ./.github/workflows/runner-pool.yml
-    with:
-      isolated: ${{ vars.ISOLATED_RUNNERS == 'true' }}
 
   hassfest:
     needs: runner-pool

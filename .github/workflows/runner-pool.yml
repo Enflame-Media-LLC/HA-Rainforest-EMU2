@@ -1,32 +1,78 @@
 name: Choose Linux runner
 on:
   workflow_call:
-    inputs:
-      isolated:
-        description: Allow an isolated single-use runner dedicated to this repository
-        type: boolean
-        default: false
     outputs:
       labels:
         description: JSON runner label or label array for runs-on
         value: >-
-          ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
-              && '"ubuntu-latest"' || jobs.probe.outputs.labels || (inputs.isolated && '["self-hosted","linux","x64","ha-rainforest-emu2-fallback"]') || '"ubuntu-latest"' }}
+          ${{ jobs.select.outputs.ready == 'true' && '"blacksmith-4vcpu-ubuntu-2404"'
+              || '"ubuntu-latest"' }}
 
 permissions: {}
 
 jobs:
-  # A paused provider can reject setup before any step starts. Only the
-  # disposable probe tolerates failure. Workload jobs run exactly once.
-  probe:
-    runs-on: >-
-      ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
-          && 'ubuntu-latest' || vars.BLACKSMITH_UNAVAILABLE == 'true' && (inputs.isolated && fromJSON('["self-hosted","linux","x64","ha-rainforest-emu2-fallback"]') || 'ubuntu-latest') || 'blacksmith-8vcpu-ubuntu-2604' }}
-    timeout-minutes: 1
-    continue-on-error: true
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
     outputs:
-      labels: ${{ steps.ready.outputs.labels }}
+      ready: ${{ steps.check.outputs.ready }}
     steps:
-      - id: ready
-        if: vars.BLACKSMITH_UNAVAILABLE != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        run: echo 'labels="blacksmith-8vcpu-ubuntu-2604"' >> "$GITHUB_OUTPUT"
+      # Dispatch only the fixed, checkout-free probe on main. Fork PRs and
+      # Dependabot can have read-only tokens and stay on managed runners.
+      - id: check
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          github.event_name != 'pull_request_target' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          import subprocess
+          import time
+
+          def api(path, *args):
+              endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/{path}"
+              return subprocess.check_output(
+                  ["gh", "api", "-H", "X-GitHub-Api-Version: 2026-03-10", endpoint, *args],
+                  timeout=10, text=True,
+              )
+
+          def available():
+              deadline = time.monotonic() + 60
+              response = api("workflows/blacksmith-probe.yml/dispatches", "-f", "ref=main")
+              run_id = json.loads(response)["workflow_run_id"]
+              if type(run_id) is not int or run_id <= 0:
+                  return False
+              run = f"runs/{run_id}"
+              print(f"Checking Blacksmith probe {run_id}")
+              try:
+                  while time.monotonic() < deadline:
+                      jobs = json.loads(api(f"{run}/jobs"))["jobs"]
+                      if len(jobs) == 1 and jobs[0]["status"] == "completed":
+                          job = jobs[0]
+                          # A disabled pool can fail setup even with a runner name.
+                          return (job["conclusion"] == "success"
+                                  and (job["runner_name"] or "").startswith("blacksmith-4vcpu-ubuntu-2404-")
+                                  and any(step["name"] == "Confirm Blacksmith" and step["conclusion"] == "success"
+                                          for step in job["steps"]))
+                      time.sleep(4)
+              except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+                  print("Unable to read probe status.")
+              # Only this invocation's disposable probe can be cancelled.
+              api(f"{run}/cancel", "-X", "POST")
+              return False
+
+          try:
+              ready = available()
+          except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+              ready = False
+          print("Blacksmith ready" if ready else "Using fallback for this workflow")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"ready={str(ready).lower()}", file=output)
+          PY

@@ -1,0 +1,15 @@
+name: Blacksmith availability
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 1
+    continue-on-error: true
+    steps:
+      - name: Confirm Blacksmith
+        shell: bash
+        run: '[[ "$RUNNER_NAME" == blacksmith-4vcpu-ubuntu-2404-* ]]'
