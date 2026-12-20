@@ -1,8 +1,8 @@
 # Linux runner selection
 
-Each calling workflow starts a GitHub-hosted selector. Only that selector needs Actions write access to dispatch a checkout-free probe on `main` and cancel its own pending probe. Neither job checks out code or receives deployment secrets. The probe has no token permissions.
+The GitHub-hosted selector reads the result of a permissionless Blacksmith probe. The default branch starts the probe independently on `workflow_run` and supersedes pending probes when the parent finishes. Both jobs skip checkout. The selector has only Actions read access. When adding a Linux workflow, include its workflow name in `blacksmith-probe.yml`.
 
-A completed `Confirm Blacksmith` step on a matching `blacksmith-4vcpu-ubuntu-2404-*` runner selects `blacksmith-4vcpu-ubuntu-2404`. Rejection, unavailable API access, missing evidence or a 60-second polling deadline selects the fallback. Fork pull requests, pull request target events and Dependabot skip dispatch. The first run after recovery checks again automatically. No repository variable or external controller is needed.
+Only a successful check on a matching `blacksmith-4vcpu-ubuntu-2404-*` runner for this run ID and attempt selects Blacksmith. Rejection, a missing probe, unavailable API access or ten unsuccessful polls select fallback. Each request allows three seconds followed by a two-second wait. Fork pull requests, pull request target events and Dependabot skip probing. The next run checks again automatically without any repository variable or external controller.
 
 Public workloads fall back to GitHub-hosted Ubuntu. No self-hosted pool is requested.
 
