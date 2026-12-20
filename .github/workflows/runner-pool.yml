@@ -1,0 +1,50 @@
+name: Choose Linux runner
+on:
+  workflow_call:
+    outputs:
+      labels:
+        description: JSON runner label or label array for runs-on
+        value: >-
+          ${{ (jobs.select.outputs.available == 'true' && '"blacksmith-4vcpu-ubuntu-2404"')
+              || '"ubuntu-latest"' }}
+
+permissions:
+  actions: read
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      available: ${{ steps.check.outputs.available }}
+    steps:
+      - id: check
+        if: >-
+          github.actor != 'dependabot[bot]' &&
+          github.event_name != 'pull_request_target' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        # The probe is a separate run. Its queue cannot block this job.
+        run: |
+          url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/blacksmith-probe.yml/runs"
+          title="Probe $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          for _ in {1..10}; do
+            if ! state=$(curl -fsS --max-time 3 -H "Authorization: Bearer $GH_TOKEN" \
+              "$url?event=workflow_run&per_page=100" |
+              jq -r --arg title "$title" '
+                .workflow_runs[] | select(.display_title == $title and .status == "completed")
+                | .conclusion'); then
+              echo 'Probe status unavailable. Using fallback.'
+              break
+            fi
+            if [[ "$state" == success ]]; then
+              echo 'available=true' >> "$GITHUB_OUTPUT"
+              break
+            fi
+            if [[ -n "$state" ]]; then
+              break
+            fi
+            sleep 2
+          done

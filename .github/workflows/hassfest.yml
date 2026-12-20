@@ -5,8 +5,14 @@ on:
   pull_request:
 
 jobs:
+  runner-pool:
+    permissions:
+      actions: read
+    uses: ./.github/workflows/runner-pool.yml
+
   hassfest:
-    runs-on: ${{ vars.BLACKSMITH_UNAVAILABLE == 'true' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2404' }}
+    needs: runner-pool
+    runs-on: ${{ fromJSON(needs.runner-pool.outputs.labels) }}
     steps:
       - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@master

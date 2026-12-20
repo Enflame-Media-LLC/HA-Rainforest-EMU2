@@ -1,0 +1,30 @@
+name: Blacksmith availability
+run-name: Probe ${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+on:
+  workflow_run:
+    workflows:
+      - "HACS"
+      - "Hassfest"
+      - "Lint"
+      - "Release"
+      - "Tests"
+    types: [in_progress, completed]
+
+permissions: {}
+
+# Parent completion supersedes a probe still waiting for a runner.
+concurrency:
+  group: blacksmith-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    if: >-
+      github.event.action == 'in_progress' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login != 'dependabot[bot]' &&
+      github.event.workflow_run.event != 'pull_request_target'
+    runs-on: blacksmith-4vcpu-ubuntu-2404
+    timeout-minutes: 1
+    steps:
+      - run: '[[ "$RUNNER_NAME" == blacksmith-4vcpu-ubuntu-2404-* ]]'
